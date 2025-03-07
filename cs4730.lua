@@ -6,7 +6,7 @@ function _init()
     player={
         sprite=1,
         x=8,
-        y=16,
+        y=120,
         width=8,
         height=8,
         flipped=false,
@@ -21,18 +21,27 @@ function _init()
         bow_equipped=false,
         jump_cooldown=0,
         shoot_cooldown=0,
-        friction_mult=0.5
+        friction_mult=0.5,
+        grav_mult=1,
+        invicibility_cooldown=0,
+        hearts=3,
     }
+    items={}
+    enemies={}
+    enemy_projectiles={}
+    player_projectiles={}
     npcs={}
-    gravity=1 
     map_beginning={x=0,y=0,sx=0,sy=0,w=15,h=4,}
-    d1={x=0,y=4,sx=0,sy=32,w=15,h=11}
-    add(npcs, {type="item",itemtype="bow",sprite=51,x=64,y=72,width=6,height=8,flipped=false})
+    d1={x=0,y=4,sx=0,sy=32,w=15,h=7}
+    add(items, {type="item",itemtype="bow",sprite=51,x=64,y=72,width=6,height=8,flipped=false})
+    d2={x=0,y=10,sx=0,sy=80,w=15,h=7}
+    add(enemies, {type="enemy",enemytype="slime",sprite=54,x=80,y=124,width=8,height=4,flipped=false,dx=0,dy=0,landed=true,jump_cooldown=0,friction_mult=0.5,grav_mult=1,max_dx=3,max_dy=3})
     entire_map={x=0,y=0,sx=0,sy=0,w=128,h=32,}
-    maps = {map_beginning, d1, entire_map}
+    maps = {map_beginning, d1, d2, entire_map}
     current_map_index = 1
     music(0, 10000)
-    debug = true
+
+    debug = true -- MAKE SURE TO CHANGE
     if debug then
         player.bow_equipped = true
     end
@@ -49,7 +58,6 @@ function _draw()
     local camera_x = 0
     local camera_y = 0
     cls()
-    map(current_map.x, current_map.y, current_map.sx, current_map.sy, current_map.w, current_map.h)
     if player.x <= 64 then
         camera_x = 0
     elseif player.x >= 960 then
@@ -69,8 +77,22 @@ function _draw()
     -- camera_y = player.y - 64
 
     camera(camera_x, camera_y)
+    map(current_map.x, current_map.y, current_map.sx, current_map.sy, current_map.w, current_map.h)
     spr(player.sprite, player.x, player.y,1,1,player.flipped)
-    for npc in all(npcs) do
+    for display_hearts=1,player.hearts do
+        spr(6, camera_x + (display_hearts-1) * 8 , camera_y, 1, 1)
+    end
+    for npc in all(enemies) do
+        if check_if_in_map(npc.x, npc.y, current_map) then
+            spr(npc.sprite,npc.x,npc.y,1,1,npc.flipped)
+        end
+    end
+    for npc in all(items) do
+        if check_if_in_map(npc.x, npc.y, current_map) then
+            spr(npc.sprite,npc.x,npc.y,1,1,npc.flipped)
+        end
+    end
+    for npc in all(player_projectiles) do
         if check_if_in_map(npc.x, npc.y, current_map) then
             spr(npc.sprite,npc.x,npc.y,1,1,npc.flipped)
         end
@@ -103,7 +125,7 @@ function process_player_actions()
             if player.flipped then
                 direction = 5
             end
-            add(npcs,{type="player_projectile",sprite=52,x=player.x+(player.width/2),y=player.y,width=8,height=3,flipped=player.flipped,dx=direction,dy=1,landed=false,max_dx=5,max_dy=1,friction_mult=0,despawn_timer=time()})
+            add(player_projectiles,{type="player_projectile",sprite=52,x=player.x+(player.width/2),y=player.y,width=8,height=3,flipped=player.flipped,dx=direction,dy=1,landed=false,max_dx=5,max_dy=1,friction_mult=0,grav_mult=0.5,despawn_timer=time(),damage=true})
             player.shooting=true
             player.shoot_cooldown=time()
         end
@@ -114,6 +136,23 @@ function process_player_actions()
 
     if player.dx == 0 then
         player.running = false
+    end
+
+    if time() - player.invicibility_cooldown > 1.5 then
+        for enemy in all(enemies) do
+            if check_entity_collisions(player, enemy) then
+                player.hearts -= 1
+                player.invicibility_cooldown = time()
+            end
+        end
+    end
+    if time() - player.invicibility_cooldown > 1.5 then
+        for enemy_projectile in all(enemy_projectiles) do
+            if check_entity_collisions(player, enemy_projectile) then
+                player.hearts -= 1
+                player.invicibility_cooldown = time()
+            end
+        end
     end
     apply_physics(player)
     check_collisions(player)
@@ -146,27 +185,47 @@ function animate_player()
 end
 
 function process_npc_actions()
-    for npc in all(npcs) do
-        if npc.type == "item" then
-            if check_entity_collisions(npc, player) then
-                if npc.itemtype == "bow" then
-                    player.bow_equipped = true
+    local randomizer = 0
+    for item in all(items) do
+        if check_entity_collisions(item, player) then
+            if item.itemtype == "bow" then
+                player.bow_equipped = true
+            end
+            del(items, item)
+            sfx(5)
+        end
+    end
+    for enemy in all(enemies) do
+        if enemy.enemytype == "slime" then
+            if enemy.landed and time() - enemy.jump_cooldown > 0.7 then
+                enemy.jump_cooldown = time()
+                randomizer = rnd({-3,3})
+                enemy.dx=randomizer
+                enemy.dy=-3
+            end
+            apply_physics(enemy)
+            check_collisions(enemy)
+            for player_projectile in all(player_projectiles) do
+                if (check_entity_collisions(enemy, player_projectile)) and player_projectile.damage then
+                    del(enemies, enemy)
                 end
-                del(npcs, npc)
             end
         end
-        if npc.type == 'player_projectile' then
-            apply_physics(npc)
-            check_collisions(npc)
-            if npc.dx == 0 then
-                npc.dy = 0
-            end
-            if npc.landed then
-                npc.dx = 0
-            end
-            if time() - npc.despawn_timer > 2 then
-                del(npcs, npc)
-            end
+    end
+    for player_projectile in all(player_projectiles) do
+        apply_physics(player_projectile)
+        check_collisions(player_projectile)
+        if player_projectile.dx == 0 then
+            player_projectile.dy = 0
+        end
+        if player_projectile.landed then
+            player_projectile.dx = 0
+        end
+        if player_projectile.dx == 0 then
+            player_projectile.damage = false
+        end
+        if time() - player_projectile.despawn_timer > 2 then
+            del(player_projectiles, player_projectile)
         end
     end
 end
@@ -191,7 +250,7 @@ function apply_physics(entity)
     local xspeed = entity.dx
     local yspeed = entity.dy
     local friction = entity.friction_mult
-
+    local gravity = entity.grav_mult
     if yspeed < 0 then
         entity.landed=false
         entity.y = entity.y + yspeed
@@ -227,9 +286,9 @@ function collide_map(entity, direction, flag)
     local y2 = 0
 
     if direction == "left" then
-        x1 = x - 1
+        x1 = x 
         y1 = y
-        x2 = x
+        x2 = x + 1
         y2 = y + h - 1
     elseif direction == "right" then
         x1 = x + w - 1
@@ -263,6 +322,7 @@ end
 
 --nerdy teacher example collisions
 function check_collisions(entity)
+    local gravity = entity.grav_mult
     if entity.dy > 0 then
         entity.landed = false
         if collide_map(entity, "down", 0) and not (entity.dy < 0) then
@@ -284,7 +344,7 @@ function check_collisions(entity)
     if entity.dx < 0 then
         if collide_map(entity, "left", 1) then
             entity.dx = 0
-            entity.x += 8 - ((entity.x + entity.width) % 8)
+            entity.x += ((entity.width - entity.x) % 8)
         end
     elseif entity.dx > 0 then
         if collide_map(entity, "right", 1) then
@@ -306,8 +366,8 @@ function determine_player_map(entity)
 end
 
 function check_if_in_map(x, y, indexed_map)
-    if x >= indexed_map.x and x <= (indexed_map.x + 8 * indexed_map.w) then
-        if y >= indexed_map.y and y <= (indexed_map.y + 8 * indexed_map.h) then
+    if x >= 8 * indexed_map.x and x <= 8 * (indexed_map.x + indexed_map.w) then
+        if y >= 8 * indexed_map.y and y <= 8 * (indexed_map.y + indexed_map.h) then
             return true
         end
     end
