@@ -2,6 +2,14 @@ pico-8 cartridge // http://www.pico-8.com
 version 42
 __lua__
 
+-- /***************************************************************************************
+-- *  REFERENCES
+-- *  Title: Nerdy Teacher Pico 8 Platformer Example
+-- *  Author: Nerdy Teacher 
+-- *  Date: 3/7/2025
+-- *  URL: https://nerdyteachers.com/Explain/Platformer/
+-- ***************************************************************************************/
+
 function _init()
     player={
         sprite=1,
