@@ -407,6 +407,7 @@ function process_npc_actions()
                 music(0, 10000)
                 game_win = true
                 current_map_index = 8
+                sfx(8)
                 for door_x=73,75 do
                     for door_y=26,30 do
                         mset(door_x, door_y, 22)
@@ -439,6 +440,7 @@ function post_process()
         spawned_boss1 = true
         add(bosses, {type="boss",enemytype="cat",sprite=136,sw=4,sh=4,x=49*8,y=27*8,width=32,height=29,flipped=false,dx=0,dy=0,landed=true,shooting=false,action_cooldown=0,shoot_cooldown=0,jump_cooldown=0,start_cooldown=time(),friction_mult=0.5,grav_mult=0.5,max_dx=6,max_dy=7,health=20})
         for door_y=28,30 do
+            sfx(8)
             mset(45,door_y,23)
         end
     end
